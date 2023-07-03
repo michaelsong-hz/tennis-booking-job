@@ -79,10 +79,16 @@ def get_booking_url(search_date, s) -> [str, int]:
         headers=headers,
     )
 
-    return find_booking_url(BeautifulSoup(response.content, 'html.parser'))
+    return find_booking_url(BeautifulSoup(response.content, 'html.parser'), search_date)
 
-def find_booking_url(soup) -> [str, int]:
+def find_booking_url(soup, search_date) -> [str, int]:
     calendar_times = soup.find(class_="calendar")
+
+    # 8 is incorrect, not current day yet
+    # 7 is correct, continue with booking
+    if len(soup.find(id="caldaylink").find_all("a")) == 8:
+        print("Server time is not " + search_datetime.strftime("%A, %Y-%m-%d") + " yet")
+        return "", 0
 
     for time_row in calendar_times.find_all('tr')[1:]:
         time_cols = time_row.find_all('td')
