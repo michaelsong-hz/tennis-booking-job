@@ -1,0 +1,11 @@
+{
+	"pocketbase": {
+		"url": "https://bookstuffapi.michaelsong.me",
+		"admin_email": "your_superuser_email",
+		"admin_password": "your_superuser_password"
+	},
+	"tennis": {
+		"user_id": "your_tennis_username",
+		"password": "your_tennis_password"
+	}
+}

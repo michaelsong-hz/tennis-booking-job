@@ -1,0 +1,10 @@
+services:
+  book-tennis:
+    build: .
+    environment:
+      - TZ=America/Toronto
+    env_file:
+      - ../../.env
+    volumes:
+      - ./crontab-book:/etc/cron.d/crontab
+    restart: unless-stopped
