@@ -32,12 +32,14 @@ IS_TENNIS = True
 TIMES_TO_BOOK = []
 COURT_PRIORITY_LIST = []
 TARGET_DATE = ""
+TARGET_TIME = ""
+TARGET_COURT = 0
 RECORD_ID = None
 
 SEARCH_TIME_S = 25
 
 def load_settings_from_pb():
-    global IS_TENNIS, TIMES_TO_BOOK, COURT_PRIORITY_LIST, TARGET_DATE, RECORD_ID
+    global IS_TENNIS, TIMES_TO_BOOK, COURT_PRIORITY_LIST, TARGET_DATE, TARGET_TIME, TARGET_COURT, RECORD_ID
     
     if not PB_URL or not PB_ADMIN_EMAIL or not PB_ADMIN_PASSWORD:
         print("Missing PocketBase credentials, skipping PocketBase fetch.")
@@ -66,8 +68,13 @@ def load_settings_from_pb():
         TIMES_TO_BOOK = getattr(record, 'preferred_times', [])
         COURT_PRIORITY_LIST = getattr(record, 'court_priority', [1, 6, 2, 3, 4, 5])
         TARGET_DATE = getattr(record, 'target_date', '')
+        TARGET_TIME = getattr(record, 'target_time', '')
+        try:
+            TARGET_COURT = int(getattr(record, 'target_court', 0) or 0)
+        except (ValueError, TypeError):
+            TARGET_COURT = 0
         
-        print(f"Loaded settings for {target_date_str}: Tennis={IS_TENNIS}, Times={TIMES_TO_BOOK}, Courts={COURT_PRIORITY_LIST}")
+        print(f"Loaded settings for {target_date_str}: Tennis={IS_TENNIS}, Times={TIMES_TO_BOOK}, Courts={COURT_PRIORITY_LIST}, TargetTime={TARGET_TIME}, TargetCourt={TARGET_COURT}")
         return True
         
     except Exception as e:
@@ -155,7 +162,31 @@ def find_booking_url(soup, search_date) -> [str, int]:
         print("Server time is not " + search_date.strftime("%A, %Y-%m-%d") + " yet")
         return "", 0
 
-    for target_time in TIMES_TO_BOOK:
+    if TARGET_TIME and TARGET_COURT:
+        for time_row in calendar_times.find_all('tr')[1:]:
+            time_cols = time_row.find_all('td')
+            row_time = None
+            for col in time_cols:
+                time_div = col.find(class_="time")
+                if time_div and time_div.string:
+                    row_time = time_div.string.strip()
+                    break
+                    
+            if row_time != TARGET_TIME:
+                continue
+                
+            i = TARGET_COURT
+            try:
+                time_col = time_cols[i - 1] if IS_TENNIS else time_cols[0]
+                if time_col and time_col.find(class_="calbook") and time_col.find(class_="calbook").string == "Book":
+                    return "https://www9.tennisclubsoft.com/burlington/home/" + time_col.a["href"], i
+            except IndexError:
+                pass
+
+    fallback_times = [t for t in TIMES_TO_BOOK if t != TARGET_TIME]
+    fallback_courts = [c for c in COURT_PRIORITY_LIST if c != TARGET_COURT]
+
+    for target_time in fallback_times:
         for time_row in calendar_times.find_all('tr')[1:]:
             time_cols = time_row.find_all('td')
             row_time = None
@@ -168,10 +199,13 @@ def find_booking_url(soup, search_date) -> [str, int]:
             if row_time != target_time:
                 continue
                 
-            for i in (COURT_PRIORITY_LIST if IS_TENNIS else [1]):
-                time_col = time_cols[i - 1] if IS_TENNIS else time_cols[0]
-                if time_col and time_col.find(class_="calbook") and time_col.find(class_="calbook").string == "Book":
-                    return "https://www9.tennisclubsoft.com/burlington/home/" + time_col.a["href"], i
+            for i in (fallback_courts if IS_TENNIS else [1]):
+                try:
+                    time_col = time_cols[i - 1] if IS_TENNIS else time_cols[0]
+                    if time_col and time_col.find(class_="calbook") and time_col.find(class_="calbook").string == "Book":
+                        return "https://www9.tennisclubsoft.com/burlington/home/" + time_col.a["href"], i
+                except IndexError:
+                    pass
 
     return "", 0
 
